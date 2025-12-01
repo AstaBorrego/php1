@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apostila Digital Responsiva PHP Mod I</title>
+    
+    <style>
+        /* --- CSS PARA RESPONSIVIDADE --- */
+        
+        body {
+            background-color: #2b2b2b; /* Fundo escuro para destaque */
+            margin: 0;
+            padding: 0;
+            height: 100vh; /* O corpo ocupa 100% da altura da tela */
+            width: 100vw;  /* O corpo ocupa 100% da largura da tela */
+            overflow: hidden; /* Impede barras de rolagem na página principal */
+            font-family: sans-serif;
+            
+            /* Centraliza o conteúdo na tela */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Container que segura o livro */
+        .book-wrapper {
+            /* O livro vai tentar ocupar 90% da tela, mas sem encostar nas bordas */
+            width: 95%;
+            height: 90%;
+            
+            /* Flexbox para garantir que o canvas fique centralizado aqui dentro */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Estilo das sombras para dar realismo (gerado pela biblioteca) */
+        .st-bounding-box {
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6); /* Sombra mais forte */
+        }
+        
+        /* Estilo de carregamento (opcional) */
+        #loading {
+            color: white;
+            font-size: 20px;
+            position: absolute;
+        }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    </script>
+</head>
+<body>
+
+    <div id="loading">Carregando apostila...</div>
+
+    <div class="book-wrapper">
+        <div id="book"></div>
+    </div>
+
+    <script>
+        // --- CONFIGURAÇÕES ---
+        // TROQUE PELO NOME DO SEU ARQUIVO (ex: 'minha-apostila.pdf')
+        // O arquivo deve estar NA MESMA PASTA deste html.
+        const urlDoPdf = './documento/BackEnd_PHP_Mod_I.pdf'; 
+        
+        const bookElement = document.getElementById('book');
+        const loadingElement = document.getElementById('loading');
+
+        async function iniciarLivro() {
+            try {
+                // 1. Carrega o PDF
+                const pdfDoc = await pdfjsLib.getDocument(urlDoPdf).promise;
+                
+                // 2. Prepara para desenhar as páginas
+                // Usamos uma escala maior (2.0) para que o texto fique nítido mesmo em telas grandes
+                // O CSS vai se encarregar de reduzir visualmente se a tela for pequena.
+                const escalaRenderizacao = 2.0; 
+
+                // Loop por todas as páginas do PDF
+                for (let i = 1; i <= pdfDoc.numPages; i++) {
+                    const page = await pdfDoc.getPage(i);
+                    const viewport = page.getViewport({ scale: escalaRenderizacao });
+
+                    // Cria o canvas (folha de papel digital)
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+
+                    // Adiciona ao DOM antes de renderizar (importante para o PageFlip detectar)
+                    bookElement.appendChild(canvas);
+
+                    // Desenha o PDF no canvas
+                    await page.render({
+                        canvasContext: context,
+                        viewport: viewport
+                    }).promise;
+
+                    // Atualiza status de carregamento
+                    loadingElement.innerText = `Carregando página ${i} de ${pdfDoc.numPages}...`;
+                }
+
+                // Remove o aviso de carregamento
+                loadingElement.style.display = 'none';
+
+                // --- 3. INICIA A BIBLIOTECA RESPONSIVA ---
+                const pageFlip = new St.PageFlip(bookElement, {
+                    // Tamanho base para cálculo de proporção (não é o tamanho final fixo)
+                    width: 600,  
+                    height: 800,
+
+                    // MODO RESPONSIVO ATIVADO
+                    size: 'stretch', 
+                    
+                    // Limites para não ficar nem gigante nem minúsculo demais
+                    minWidth: 300,
+                    maxWidth: 1400,
+                    minHeight: 400,
+                    maxHeight: 1000,
+
+                    // Configurações visuais
+                    maxShadowOpacity: 0.5, // Sombra da dobra
+                    showCover: true,       // Primeira página é capa
+                    mobileScrollSupport: false, // Trava scroll da página para focar no livro
+
+                    // Importante: "auto" decide se mostra 1 página (celular) ou 2 (PC)
+                    usePortrait: true,      
+                    startPage: 0
+                });
+
+                // Carrega os canvas que criamos dentro do PageFlip
+                pageFlip.loadFromHTML(document.querySelectorAll('canvas'));
+
+                console.log("Livro iniciado com sucesso!");
+
+            } catch (erro) {
+                console.error("Erro ao carregar:", erro);
+                loadingElement.innerText = "Erro ao carregar o PDF. Verifique se o arquivo está na pasta correta.";
+                loadingElement.style.color = "red";
+            }
+        }
+
+        iniciarLivro();
+    </script>
+</body>
+</html>
